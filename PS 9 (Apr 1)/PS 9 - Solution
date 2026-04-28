@@ -1,0 +1,193 @@
+<html><head>
+<meta http-equiv="content-type" content="text/html; charset=ISO-8859-1">
+
+<title>CS 213 Fall 2025: Problem Set 9 Solution</title>
+<style>
+body { font: 14px Trebuchet MS; }
+pre,code,tt { color: blue; }
+a, a:active, a:visited { color: blue; }
+</style>
+</head><body>
+<center><h2>Problem Set 9 Solution</h2></center>
+<center><h3>Design Patterns: State, Singleton</h3></center>
+<hr>
+<ol>
+<li>Draw a state diagram that models a user's shopping session at amazon.com, starting with a 
+search. Show the UML for an implementation using the state design
+pattern including key fields and headers for the methods in the states.
+
+<p><b>SOLUTION</b>
+
+<p>As an example, here are three 
+states: <b>matches</b>, <b>product detail</b> and <b>shopping cart</b>.
+When a user searches for a product, all matches are shown. When the user clicks
+on a match, the product detail is shown, and when the user adds a product to the
+shopping cart, the shopping cart is shown. The following shows a state transition
+table (a search can be done on any of these pages). For any cell (state i, state j),
+the action in that cell leads to a transition from state i to state j. 
+
+<pre>
+                      Matches             Product Detail         Shopping Cart
+-----------------------------------------------------------------------------------------
+Matches               Search              Click on a product     Click on shopping cart
+-----------------------------------------------------------------------------------------
+Product Detail        Search                    -                Click on Add to cart
+-----------------------------------------------------------------------------------------
+Shopping Cart         Search              Click on a product     Delete a product      
+-----------------------------------------------------------------------------------------
+</pre>
+
+<p>When a state is entered, a web page is displayed that is specific to that state.
+Each of the above states will be a concrete state class in the application,
+with methods to enter and process event. 
+
+<p><b>FOR UML diagram, see state_uml.png</b>
+
+<p>
+<pre>
+public abstract class AmazonState {
+public void enter(AmazonContext context){}
+public void exit(AmazonContext context){}
+    public AmazonState handleAction(String action) throws Exception;
+}
+
+public class ProductDetailState extends AmazonState { ... }
+public class ShoppingCartState extends AmazonState { ... }
+public class MatchesState extends AmazonState {
+    private static MatchesState matchesState = null;
+    private MatchesState(){}
+    public AmazonState handleAction(String action) throws Exception{
+        if (action.equals("search")){
+           // rest of the search behaviour
+           return matchesState;
+        }else if (action.equals("clickProduct")){
+           // rest of the clickProduct behaviour
+           return productDetailState;
+        }
+        // other valid actions
+        else {
+           // unsupported action
+           // throw exception
+        }   
+    }
+}
+
+public class AmazonContext {
+    private AmazonState state;
+    private AmazonContext(AmazonState state) {
+        this.state= state;
+    }
+    public void performAction(String action) throws Exception {
+        AmazonState newState = state.handleAction(action);
+        if (newState != state) {
+           state.exit();
+           newState.enter();
+           this.state = newState;
+        }
+    }
+    public void setState(AmazonState state) {
+        this.state = state;
+    }
+    public AmazonState getState() {
+        return state;
+    }
+}
+</pre>
+
+<p><hr>
+<li>Show how you would enhance the Singleton pattern to allow up to a maximum number 
+of instances of an object. There should be a way for clients to recycle instances, i.e. 
+when a client is finished with an instance, it gives it up, and this instance can be 
+later dealt out in response to a new instance request. 
+
+<p><b>SOLUTION</b>
+
+<p>Keep an array of instances, and each time an instance  is
+requested, if any member of the array is null, create a new one and return it,
+otherwise return null (meaning no more instances are available).
+
+<p>Also keep a boolean array equal in size to the
+number of instances.  When an instance is "checked out", set the
+associated spot to true, and when an instance is "recycled", set the 
+associated spot to 0. When a client requests a requests a new instance, 
+return one of the available instances, or else return null if none are 
+available. 
+<hr>
+<li>Consider a course registration system. At a certain time before the start of the
+semester, the course is open for registration. A student may register for that
+course if there are seats available. If the course is full, students who try to
+register will be put on a wait queue, to be added in a first-come first-serve manner if
+spots open up. Two weeks after the start of the term, registration will be closed,
+which means nobody can either drop or add the course via this system.
+Note that a course may be cancelled without reason at any time during the registration
+period, or when registration is closed.
+
+<p>Draw a state transition diagram for a single course registration. 
+
+<p>Show how the state transition diagram would be implemented using the
+State and Singleton design patterns. 
+
+<p><b>SOLUTION</b>
+
+<p><b>States</b>: ClassOpen (Start state), ClassFull, RegistrationClosed, ClassCancelled
+
+<p><b>Transitions</b>
+
+<ul>
+<p><b>ClassOpen</b>
+<ul>
+<li>ClassOpen --> ClassOpen : studentRegister &amp; studentCount &lt;
+<li>ClassOpen --> ClassFull : studentRegister &amp; studentCount == maxStudents
+<li>ClassOpen --> RegistrationClosed : date == semesterStart + 14 days
+<li> ClassOpen --> ClassCancelled : classCancelled
+</ul>
+
+<p><b>ClassFull</b>
+<ul>
+<li>ClassFull --> ClassFull : studentDrop &amp; first in queue is registered
+<li>ClassFull --> ClassOpen : studentDrop &amp; queue.isEmpty();
+<li>ClassFull --> RegistrationClose : date == semesterStart + 14 days
+<li>ClassFull --> ClassCancelled : classCancelled
+</ul>
+
+<p><b>RegistrationClosed</b>
+<ul>
+<li>RegistrationClosed --> ClassCancelled : classCancelled
+</ul>
+
+<p><b>ClassCancelled</b>
+<ul>
+<li>No transitions out of this state
+</ul>
+</ul>
+
+<p>
+<b>Implementation of state transition diagram</b>
+<pre>
+public abstract class RegState {
+   public abstract RegState processEvent();
+}
+
+
+public class ClassOpen extends RegState {  
+ 
+   /* begin singleton pattern */ 
+   private static ClassOpen thisInstance;
+   private ClassOpen() { }
+   public static ClassOpen getInstance() { 
+      if (thisInstance == null) thisInstance = new ClassOpen();
+         return thisInstance;
+      }
+   }
+   /* end singleton pattern */
+
+   public RegState processEvent(Event evt) {
+      if (evt is studentCount < maxStudents) return ClassOpen.getInstance();
+      if (evt is studentCount == maxStudents) return ClassFull.getInstance();
+      if (evt is date == semesterStart+14) return RegistrationClosed.getInstance();
+      if (evt is class cancelled) return ClassCancelled.getInstance();
+   }
+}
+</pre>  
+</body>
+</html>

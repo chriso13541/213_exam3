@@ -1,0 +1,215 @@
+<html><head>
+<meta http-equiv="content-type" content="text/html; charset=ISO-8859-1">
+
+<title>CS 213 Spring 2025: Problem Set 7 Solution</title>
+<style>
+body { font: 14px Trebuchet MS; }
+pre,code,tt { color: blue; }
+a, a:active, a:visited { color: blue; }
+</style>
+</head><body>
+<center><h2>Problem Set 7 Solution</h2></center>
+<center><h3>Design Patterns: Iterator, Template Method</h3></center>
+<hr>
+<ol>
+<li>
+You are asked to implement an application that can plot graphs of
+mathematical 
+functions, each function being of the form y = f(x). While there may
+be a choice 
+of functions that can be plotted, only one function is plotted at a
+time on a 
+given 2-D screen.
+How would you use the <tt>Template Method</tt> design pattern to build 
+your code? Write the outline of each class in your design, including
+relevant 
+fields, constructors, and methods - pick any two specific mathematical
+functions 
+to demonstrate the pattern.
+<p><b>SOLUTION</b>
+</p><p>The abstract class hosting the template method (NOT abstract)
+    and the
+hook method (abstract):
+</p><pre>public abstract class Plotter {
+
+   ... // constructor and methods to set up and manage drawing objects
+
+   public void draw(double[] xlist) { // template method, NOT abstract
+        ...  // set up graphing tools
+        for (int i=0; i &lt; xlist.length; i++) {
+            double y = computeY(xlist[i]);
+        }
+   }
+
+   protected abstract double computeY(double x);   // hook method
+}
+</pre>
+
+<p>A specific line plotter, using the function of the form
+<code>y = mx + b</code>
+
+</p><pre>public class LinePlotter extends Plotter {
+
+   double slope, yIntercept;
+
+   public LinePlotter(double double slope, double yIntercept) {
+       this.slope = slope; this.yIntercept = yIntercept;
+   }      
+
+   protected double computeY(double x) {  // implement hook 
+       return slope*x + yIntercept; 
+   }
+}
+</pre>
+Other function plotter classes can be similarly implemented.
+<hr>
+<p><li>In class you saw how we could apply the <tt>Template
+Method</tt> design pattern to depth-first search (DFS), so it could serve as
+a template for topological sorting on a directed acyclic graph (DAG),
+and finding connected components in an undirected graph.  Show how to
+use breadth-first search (BFS) as a template for finding connected
+components in an undirected graph.
+<p>
+<b>SOLUTION</b>
+</p><p>
+<pre>
+// abstract host class for template method(s)
+public abstract class BFS {
+   protected Graph G;
+   protected boolean[] visited;
+   protected int[] info;
+
+   public BFS(Graph G) {
+      this.G = G; 
+      visted = new boolean[G.n];
+      for (int v=0; v < G.n; v++) {
+          visited[v] = false; 
+      }
+      info = new int[G.n];
+   }
+
+   public final int[] bfs() { // template method 
+      for (int v=0; v < G.n; v++) {
+          if (!visited[v]) {
+             restart();   // call to hook method
+             bfs(v);
+          }
+      }
+   }
+
+   protected final void bfs(int v) { // template method
+       Queue&lt;Integer>  visited_queue = new Queue&lt;Integer>();
+       visited[v] = true;
+       preAction(v);  // call to hook method
+       visited_queue.enqueue(v);
+       while (!visited_queue.isEmpty()) {
+          v = visited_queue.dequeue()
+          Iterator<Integer> iter = G.neighborsIterator(v); // assume neighbors iterator 
+          while (iter.hasNext()) {
+             int v = iter.next();
+             if (!visited[v]) { 
+                 visited[v] = true;
+                 preAction(v);  // call to hook method
+                 visited_queue.enqueue(v);
+             }
+          }
+       }
+   }
+
+   // abstract hook methods
+   protected abstract void restart();
+   protected abstract void preAction();
+
+}
+
+// concrete subclass of BFS for connected components
+public class ConnComp extends BFS {
+
+   protected int currComp;
+   public Conncomp(Graph G) { 
+      super(G);
+      currComp = 0; 
+   }
+
+   // hook methods, implemented for connected component labeling
+   protected void restart() { 
+      currComp++; // for next component 
+   }
+   protected void preAction(int v) { 
+      info[y] = currComp; // label with current connected component number
+   }
+}
+
+// usage in application
+BFS connectedComps = new ConnComp(graph); 
+int[] components = connectedComps.bfs();
+
+</pre>
+<hr>
+<li>Say you design a <code>BinaryTree</code> class. How will you use the
+<code>Iterator</code> design pattern to implement preorder, inorder, and
+postorder traversals, each of which just prints the data stored at each
+node? Sketch your design, and show how a client can call on the
+different traversals.
+<p>
+<b>SOLUTION</b>
+</p><p>
+Since the inorder, preorder, and postorder traversals use recursion, the state is 
+maintained by the compiler. Since the iterator needs to keep state (where it is 
+currently at) the solution is to use a stack in the tree traversal code itself, 
+instead of doing recursion. Here is the relevant code to implement the iterators, 
+with the complete code for inorder traversal.
+</p><pre>public class BinaryTree&lt;T&gt; {
+  static class BTNode&lt;E&gt; {
+     BTNode&lt;E&gt; left, right;
+     E data;
+     BTNode(BTNode&lt;E&gt; left, BTNode&lt;E&gt; right, E data) {
+        this.left = left; this.right = right; this.data = data;
+     }
+  }
+  // root of tree
+  BTNode&lt;T&gt; root;
+
+  ...
+
+  Iterator&lt;T&gt; inorderIterator() { return new BTInorderIterator&lt;T&gt;(root); }
+  Iterator&lt;T&gt; preorderIterator() { return new BTPreoderIterator&lt;T&gt;(root); }
+  Iterator&lt;T&gt; postorderIterator() { return new BTPostorderIterator&lt;T&gt;(root); }
+  ...
+}
+
+class BTInorderIterator&lt;E&gt; implements Iterator&lt;E&gt; {
+
+  Stack s;
+
+  BTInorderIterator(BinaryTree.BTNode&lt;E&gt; root) {
+     s = new Stack();
+     addAllLeftChildren(root);
+  }
+
+  void addAllLeftChildren(BinaryTree.BTNode&lt;E&gt; subtree) {
+     if (subtree == null) return;
+     s.push(subtree);
+     addAllLeftChildren(subtree.left);
+  }
+
+  public boolean hasNext() {
+     return !s.isEmpty();
+  }
+
+  public E next() {
+     BinaryTree.BTNode&lt;E&gt; t = s.pop();
+     addAllLeftChildren(t.right);
+     return t.data;
+  }
+
+  public void remove() 
+  throws UnsupportedOperationException {
+     throw new UnsupportedOperationException();
+  }
+}
+</pre>
+<hr>
+</ol>
+</body>
+</html>
